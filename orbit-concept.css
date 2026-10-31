@@ -99,6 +99,9 @@ button:focus-visible, [role="button"]:focus-visible { outline: 3px solid color-m
 .concept-foot > button { display: flex; align-items: center; gap: 6px; padding: 6px 0; border: 0; color: var(--brand-red); background: transparent; font-size: 9px; font-weight: 800; }
 .concept-foot > button svg { width: 12px; transition: transform .2s ease; }
 .concept-foot > button:hover svg { transform: translateX(3px); }
+.concept-legal { display: flex; gap: 16px; margin-top: 14px; font-size: 11px; }
+.concept-legal a { color: var(--muted); }
+.concept-legal a:hover { color: var(--brand-red); }
 
 .orbit-mark { position: relative; width: 29px; height: 29px; display: inline-grid; place-items: center; flex: 0 0 auto; border-radius: 50%; background: var(--ink); }
 .orbit-mark:before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--brand-red); box-shadow: 0 0 9px rgba(217,45,58,.62); }

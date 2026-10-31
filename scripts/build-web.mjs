@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 
 const projectRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 const outputDirectory = join(projectRoot, "dist");
-const websiteFiles = ["index.html", "orbit-concept.css", "orbit-concept.js"];
+const websiteFiles = ["index.html", "privacy.html", "orbit-concept.css", "orbit-concept.js"];
 
 await rm(outputDirectory, { recursive: true, force: true });
 await mkdir(outputDirectory, { recursive: true });

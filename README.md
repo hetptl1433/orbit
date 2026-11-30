@@ -1,29 +1,28 @@
-# Orbit — Interactive Preview
+# Orbit
 
-A responsive, interactive product preview for Orbit: a personal command center that brings tasks, job search, inbox, calendar, money, health, and an assistant into one daily flow.
+Orbit is a SwiftUI personal assistant for iPhone and iPad. It brings tasks, reminders, calendars, email, job tracking, finance, and health into one app.
 
-## What is included
+## What Orbit does
 
-- Six navigable app surfaces: Home, Tasks, Jobs, Finance, Health, and More
-- Interactive task completion, job filters, detail sheets, and assistant prompts
-- Working demo flows for adding a task or job opportunity
-- Responsive phone-first layout with a desktop product story
-- Keyboard navigation, focus management, reduced-motion support, and accessible dialogs
-- Sample data labels throughout the preview
+- Run offline typed chat on a supported device using Qwen3 and MLX. Choose a local model based on the device's memory and performance.
+- Manage To Dos and reminders from the app, Home Screen widgets, Siri shortcuts, or Apple Watch.
+- Bring Gmail and Outlook mail together with Apple, Google, and Outlook calendars.
+- Review AI-suggested job updates before applying them to the tracker.
+- Use optional OpenAI-powered chat and live voice.
 
-The public website is a product demo. It does not request microphone access, connect accounts, or send the visible sample data to a server. Small demo changes are saved only in the visitor's browser.
+## Build the iOS app
 
-## Local development
+Open `ios/JobRadar/JobRadar.xcodeproj` in Xcode and select the `JobRadar` scheme. The [iOS setup guide](ios/JobRadar/README.md) covers prerequisites, XcodeGen, app integrations, and on-device model setup. Local MLX inference requires a physical device.
+
+## Websites
+
+The Orbit web preview demonstrates Home, Tasks, Jobs, Finance, Health, and More with sample data. Try it locally from the repository root:
 
 ```sh
 npm run build
 python3 -m http.server 4173 --directory dist
 ```
 
-Then open `http://127.0.0.1:4173`.
+Open [the local preview](http://127.0.0.1:4173/). The Vercel configuration publishes the built preview and privacy policy from `dist/`.
 
-## Deployment
-
-Vercel runs `npm run build` and serves only `dist/`. This keeps the website release limited to `index.html`, `orbit-concept.css`, and `orbit-concept.js` instead of exposing unrelated repository files.
-
-The legacy serverless routes under `api/` are separate from the Orbit preview and are not called by the website.
+The [legacy Job Radar website](https://hetptl1433.github.io/orbit/) is hosted from the [`legacy-job-dashboard` branch](https://github.com/hetptl1433/orbit/tree/legacy-job-dashboard).

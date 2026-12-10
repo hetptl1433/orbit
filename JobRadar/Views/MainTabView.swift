@@ -1,14 +1,18 @@
 import SwiftUI
 
-/// Four primary destinations plus a persistent, visually distinct Orbit
-/// launcher. Less frequent tools remain available from the More hub. On an
-/// iPad with room for it, a sidebar lists every destination instead.
+/// Up to three screens the owner picks (Settings > Quick access), a
+/// persistent, visually distinct Orbit launcher, and More, which holds every
+/// other screen. On an iPad with room for it, a sidebar lists every
+/// destination instead, the picked screens first.
 struct MainTabView: View {
     @EnvironmentObject private var app: AppState
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @AppStorage(OrbitPersonalization.dockKey) private var dockRaw = ""
     @State private var presentedMoreSheet: MoreSheet?
     /// Automations or Settings, when the iPad sidebar shows one beside it.
     @State private var sidebarPage: MoreSheet?
+
+    private var dock: [DockTab] { OrbitDock.decode(dockRaw) }
 
     /// Narrow iPad windows, such as Slide Over, keep the iPhone dock.
     private var usesSidebar: Bool {
@@ -20,6 +24,7 @@ struct MainTabView: View {
             if usesSidebar {
                 OrbitSidebarLayout(
                     page: $sidebarPage,
+                    dock: dock,
                     onVoice: { app.assistantLaunch = .voice },
                     onOpenMoreDestination: openMoreDestination
                 )
@@ -51,19 +56,18 @@ struct MainTabView: View {
 
     private var dockLayout: some View {
         TabView(selection: primarySelection) {
-            HomeView()
-                .tag(AppState.Tab.home)
-            FinanceView()
-                .tag(AppState.Tab.finance)
-            HealthView()
-                .tag(AppState.Tab.health)
-            MoreTabHost(onOpenMoreDestination: openMoreDestination)
+            ForEach(dock) { item in
+                DockScreen(tab: item)
+                    .tag(item.tab)
+            }
+            MoreTabHost(dock: dock, onOpenMoreDestination: openMoreDestination)
                 .tag(AppState.Tab.more)
         }
         .toolbar(.hidden, for: .tabBar)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             OrbitControlBar(
                 selection: $app.selectedTab,
+                dock: dock,
                 onChat: { app.openAssistant() },
                 onVoice: { app.assistantLaunch = .voice },
                 onOpenMoreDestination: openMoreDestination
@@ -71,14 +75,13 @@ struct MainTabView: View {
         }
     }
 
-    /// Secondary destinations share the More tab visually while retaining
-    /// their distinct AppState values for Home shortcuts and deep links.
+    /// Screens outside the bar share the More tab visually while keeping
+    /// their own AppState values, so Home shortcuts, notifications, widgets
+    /// and deep links reach them wherever they live.
     private var primarySelection: Binding<AppState.Tab> {
         Binding(
             get: {
-                if app.selectedTab == .tasks || app.selectedTab == .jobs || app.selectedTab == .inbox {
-                    return .more
-                }
+                guard let item = DockTab(app.selectedTab), dock.contains(item) else { return .more }
                 return app.selectedTab
             },
             set: { app.selectedTab = $0 }
@@ -129,12 +132,8 @@ struct MainTabView: View {
 
     private func openMoreDestination(_ destination: MoreDestination) {
         switch destination {
-        case .tasks:
-            withAnimation(.easeOut(duration: 0.18)) { app.selectedTab = .tasks }
-        case .jobs:
-            withAnimation(.easeOut(duration: 0.18)) { app.selectedTab = .jobs }
-        case .inbox:
-            withAnimation(.easeOut(duration: 0.18)) { app.selectedTab = .inbox }
+        case .tab(let item):
+            withAnimation(.easeOut(duration: 0.18)) { app.selectedTab = item.tab }
         case .automations:
             openPage(.automations)
         case .settings:
@@ -167,6 +166,7 @@ private extension AppState {
 private struct OrbitSidebarLayout: View {
     @EnvironmentObject private var app: AppState
     @Binding var page: MoreSheet?
+    let dock: [DockTab]
     let onVoice: () -> Void
     let onOpenMoreDestination: (MoreDestination) -> Void
 
@@ -222,16 +222,20 @@ private struct OrbitSidebarLayout: View {
                 }
             }
 
+            // The quick access screens lead, in the owner's order.
             Section {
-                row(.tab(.home), title: "Home", symbol: "house")
-                row(.tab(.finance), title: "Finance", symbol: "creditcard")
-                row(.tab(.health), title: "Health", symbol: "heart")
+                ForEach(dock) { item in
+                    row(.tab(item.tab), title: item.title, symbol: item.symbol)
+                }
             }
 
-            Section("Workspace") {
-                row(.tab(.tasks), title: "To Do", symbol: "checklist")
-                row(.tab(.jobs), title: "Jobs", symbol: "briefcase")
-                row(.tab(.inbox), title: "Inbox", symbol: "tray")
+            let others = OrbitDock.moreTabs(excluding: dock)
+            if !others.isEmpty {
+                Section("More") {
+                    ForEach(others) { item in
+                        row(.tab(item.tab), title: item.title, symbol: item.symbol)
+                    }
+                }
             }
 
             Section {
@@ -262,16 +266,10 @@ private struct OrbitSidebarLayout: View {
             case .automations: AutomationsView()
             case .settings: SettingsView(showsDoneButton: false)
             }
+        } else if let item = DockTab(app.selectedTab) {
+            DockScreen(tab: item)
         } else {
-            switch app.selectedTab {
-            case .home: HomeView()
-            case .finance: FinanceView()
-            case .health: HealthView()
-            case .tasks: TasksView()
-            case .jobs: JobsView()
-            case .inbox: InboxView()
-            case .more: OrbitMoreView(onOpenMoreDestination: onOpenMoreDestination)
-            }
+            OrbitMoreView(dock: dock, onOpenMoreDestination: onOpenMoreDestination)
         }
     }
 
@@ -325,27 +323,45 @@ private struct DetailRoute: Equatable {
     var showsChat: Bool
 }
 
+/// The screen for one quick access destination.
+private struct DockScreen: View {
+    let tab: DockTab
+
+    @ViewBuilder
+    var body: some View {
+        switch tab {
+        case .home: HomeView()
+        case .tasks: TasksView()
+        case .jobs: JobsView()
+        case .inbox: InboxView()
+        case .finance: FinanceView()
+        case .health: HealthView()
+        }
+    }
+}
+
+/// Shows a screen that isn't in the bar when one is selected, from More, a
+/// Home shortcut, a notification or a widget; otherwise the More hub.
 private struct MoreTabHost: View {
     @EnvironmentObject private var app: AppState
+    let dock: [DockTab]
     let onOpenMoreDestination: (MoreDestination) -> Void
 
     @ViewBuilder
     var body: some View {
-        switch app.selectedTab {
-        case .tasks:
-            TasksView()
-        case .jobs:
-            JobsView()
-        case .inbox:
-            InboxView()
-        default:
-            OrbitMoreView(onOpenMoreDestination: onOpenMoreDestination)
+        if let item = DockTab(app.selectedTab), !dock.contains(item) {
+            DockScreen(tab: item)
+        } else {
+            OrbitMoreView(dock: dock, onOpenMoreDestination: onOpenMoreDestination)
         }
     }
 }
 
 struct OrbitControlBar: View {
     @Binding var selection: AppState.Tab
+    /// The owner's screens; the Orbit launcher sits in the middle and More
+    /// at the end.
+    let dock: [DockTab]
     let onChat: () -> Void
     let onVoice: () -> Void
     let onOpenMoreDestination: (MoreDestination) -> Void
@@ -359,12 +375,14 @@ struct OrbitControlBar: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let slotWidth = proxy.size.width / 5
+            let slotWidth = proxy.size.width / CGFloat(dock.count + 2)
             let assistantDiameter = min(46, max(40, slotWidth - 24))
+            let leadingCount = OrbitDock.leadingCount(for: dock)
 
             HStack(alignment: .center, spacing: 0) {
-                destination(.home, title: "Home", symbol: "house", selectedSymbol: "house.fill")
-                destination(.finance, title: "Finance", symbol: "creditcard", selectedSymbol: "creditcard.fill")
+                ForEach(dock.prefix(leadingCount)) { item in
+                    destination(item)
+                }
 
                 VStack(spacing: 3) {
                     ZStack {
@@ -401,7 +419,9 @@ struct OrbitControlBar: View {
                 .accessibilityAction { onChat() }
                 .accessibilityAction(named: "Start live voice") { onVoice() }
 
-                destination(.health, title: "Health", symbol: "heart", selectedSymbol: "heart.fill")
+                ForEach(dock.dropFirst(leadingCount)) { item in
+                    destination(item)
+                }
                 moreMenu
             }
             .padding(.horizontal, 5)
@@ -419,34 +439,25 @@ struct OrbitControlBar: View {
         .sensoryFeedback(.impact(weight: .medium), trigger: voiceFeedback)
     }
 
-    private func destination(
-        _ tab: AppState.Tab,
-        title: String,
-        symbol: String,
-        selectedSymbol: String
-    ) -> some View {
-        let isSelected = isDockSelected(tab)
+    private func destination(_ item: DockTab) -> some View {
+        let isSelected = isDockSelected(item.tab)
         return Button {
-            select(tab)
+            select(item.tab)
         } label: {
-            dockLabel(tab, title: title, symbol: symbol, selectedSymbol: selectedSymbol)
+            dockLabel(item.tab, title: item.title, symbol: item.symbol, selectedSymbol: item.selectedSymbol)
         }
         .buttonStyle(OrbitBarButtonStyle())
-        .accessibilityLabel(title)
+        .accessibilityLabel(item.title)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     private var moreMenu: some View {
         let isSelected = isDockSelected(.more)
         return Menu {
-            Button { onOpenMoreDestination(.tasks) } label: {
-                Label("To Do", systemImage: "checklist")
-            }
-            Button { onOpenMoreDestination(.jobs) } label: {
-                Label("Jobs", systemImage: "briefcase.fill")
-            }
-            Button { onOpenMoreDestination(.inbox) } label: {
-                Label("Inbox", systemImage: "tray.fill")
+            ForEach(OrbitDock.moreTabs(excluding: dock)) { item in
+                Button { onOpenMoreDestination(.tab(item)) } label: {
+                    Label(item.title, systemImage: item.selectedSymbol)
+                }
             }
             Divider()
             Button { onOpenMoreDestination(.automations) } label: {
@@ -530,9 +541,11 @@ struct OrbitControlBar: View {
             }
     }
 
+    /// More is selected for every screen that isn't in the bar.
     private func isDockSelected(_ tab: AppState.Tab) -> Bool {
         if tab == .more {
-            return selection == .more || selection == .tasks || selection == .jobs || selection == .inbox
+            guard let item = DockTab(selection) else { return true }
+            return !dock.contains(item)
         }
         return selection == tab
     }
@@ -546,6 +559,8 @@ struct OrbitMoreView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.orbitWideLayout) private var isWide
+    /// Screens in the bar aren't repeated here.
+    let dock: [DockTab]
     let onOpenMoreDestination: (MoreDestination) -> Void
     @State private var hasAppeared = false
 
@@ -570,24 +585,14 @@ struct OrbitMoreView: View {
                         SectionHeader(title: "Your workspace")
 
                         LazyVGrid(columns: columns, spacing: AppTheme.Spacing.md) {
-                            tabCard(
-                                .tasks,
-                                title: "To Do",
-                                detail: "Plan what matters next",
-                                symbol: "checklist"
-                            )
-                            tabCard(
-                                .jobs,
-                                title: "Jobs",
-                                detail: "Track every opportunity",
-                                symbol: "briefcase.fill"
-                            )
-                            tabCard(
-                                .inbox,
-                                title: "Inbox",
-                                detail: "Review important updates",
-                                symbol: "tray.fill"
-                            )
+                            ForEach(OrbitDock.moreTabs(excluding: dock)) { item in
+                                tabCard(
+                                    .tab(item),
+                                    title: item.title,
+                                    detail: item.detail,
+                                    symbol: item.selectedSymbol
+                                )
+                            }
                             sheetCard(
                                 .automations,
                                 title: "Automations",
@@ -714,9 +719,7 @@ struct OrbitMoreView: View {
 }
 
 enum MoreDestination {
-    case tasks
-    case jobs
-    case inbox
+    case tab(DockTab)
     case automations
     case settings
 }

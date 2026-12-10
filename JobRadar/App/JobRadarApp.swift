@@ -12,6 +12,8 @@ struct JobRadarApp: App {
         let container = Self.makeContainer()
         modelContainer = container
         let state = AppState(modelContext: container.mainContext)
+        // Before any deep link is handled, so a link still wins.
+        state.selectedTab = OrbitDock.launchTab(for: OrbitPersonalization.dock()).tab
         _appState = StateObject(wrappedValue: state)
         BackgroundRefreshManager.shared.refreshHandler = {
             let refreshed = await state.backgroundRefresh()
@@ -40,7 +42,8 @@ struct JobRadarApp: App {
                 .task(id: appState.phase) {
                     // Never let the system permission prompt compete with the
                     // cold-launch Quick Add surface.
-                    guard appState.phase == .authenticated else { return }
+                    guard appState.phase == .authenticated,
+                          await OrbitPersonalization.mayAskForNotificationsAtLaunch() else { return }
                     await appState.notifications.requestAuthorization()
                 }
                 .onChange(of: scenePhase) { _, phase in

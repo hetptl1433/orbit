@@ -42,6 +42,7 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 accountSection
+                quickAccessSection
                 emailSection
                 servicesSection
                 if !DeviceProfile.isPad {
@@ -406,6 +407,20 @@ struct SettingsView: View {
                 Label("Daily summaries", systemImage: "sun.horizon")
             }
             Button("Enable notifications") { Task { await app.notifications.requestAuthorization() } }
+        }
+    }
+
+    // MARK: Quick access
+
+    private var quickAccessSection: some View {
+        Section {
+            NavigationLink {
+                QuickAccessSettingsView()
+            } label: {
+                Label("Quick access & goals", systemImage: "dock.rectangle")
+            }
+        } footer: {
+            Text("Choose which screens sit in the bottom bar, or run setup again.")
         }
     }
 

@@ -176,7 +176,13 @@ final class MorningWeatherService: NSObject, ObservableObject {
         }
     }
 
-    /// Shows the system location prompt. Settings calls this directly.
+    /// Setup asked about weather and the owner skipped it: don't ask again on
+    /// a later launch. Settings can still ask.
+    func markLocationQuestionAnswered() {
+        defaults.set(true, forKey: Key.askedForLocation)
+    }
+
+    /// Shows the system location prompt. Settings and setup call this directly.
     func requestLocationAccess() {
         defaults.set(true, forKey: Key.askedForLocation)
         manager.requestWhenInUseAuthorization()

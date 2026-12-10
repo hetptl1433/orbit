@@ -20,6 +20,10 @@ struct HomeView: View {
     @State private var selectedMessage: InboxMessage?
     @State private var rescheduleFeedback = 0
     @State private var taskRowWidth: CGFloat = 0
+    /// False for owners who set Orbit up before goals existed; they get a
+    /// one-time card instead of being sent through setup again.
+    @AppStorage(OrbitPersonalization.goalsAskedKey) private var goalsAsked = false
+    @State private var showPersonalize = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.orbitWideLayout) private var isWide
 
@@ -40,6 +44,9 @@ struct HomeView: View {
             ScrollView {
                 OrbitColumns {
                     greeting.orbitAppear(0)
+                    if !goalsAsked {
+                        personalizeCard.orbitAppear(0).orbitColumn(.leading)
+                    }
                     VStack(spacing: AppTheme.Spacing.md) {
                         todoSection
                         taskSuggestions
@@ -64,6 +71,10 @@ struct HomeView: View {
             .orbitNavigationChrome()
             .refreshable { await app.refreshDashboard() }
             .sheet(isPresented: $showCalendar) { CalendarTimelineView() }
+            .fullScreenCover(isPresented: $showPersonalize) {
+                SetupServicesView(mode: .revisit) { showPersonalize = false }
+                    .environmentObject(app)
+            }
             .inboxMessageDetail($selectedMessage)
             .sheet(item: $editingTask) { item in
                 TaskEditor(item: item) { saved in
@@ -148,6 +159,51 @@ struct HomeView: View {
         case 12..<17: "Good afternoon"
         default: "Good evening"
         }
+    }
+
+    // MARK: Personalize
+
+    private var personalizeCard: some View {
+        HStack(alignment: .top, spacing: AppTheme.Spacing.md) {
+            Image(systemName: "dock.rectangle")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(AppTheme.coral)
+                .frame(width: 36, height: 36)
+                .background(
+                    AppTheme.brand.opacity(0.12),
+                    in: RoundedRectangle(cornerRadius: AppTheme.Radius.sm, style: .continuous)
+                )
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: AppTheme.Spacing.xs) {
+                Text("Make Orbit yours")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(AppTheme.primaryText)
+                Text("Pick your goals and Orbit sets up your quick access bar. You can change it anytime in Settings.")
+                    .font(.caption)
+                    .foregroundStyle(AppTheme.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Personalize") { showPersonalize = true }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(AppTheme.coral)
+                    .frame(minHeight: 44)
+                    .buttonStyle(.plain)
+            }
+            Spacer(minLength: 0)
+            Button {
+                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { goalsAsked = true }
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(AppTheme.tertiaryText)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Dismiss")
+            .padding(.top, -AppTheme.Spacing.sm)
+            .padding(.trailing, -AppTheme.Spacing.sm)
+        }
+        .cardSurface(padding: AppTheme.Spacing.md, radius: AppTheme.Radius.md)
     }
 
     // MARK: AI input

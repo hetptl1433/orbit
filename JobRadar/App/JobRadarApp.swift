@@ -13,7 +13,15 @@ struct JobRadarApp: App {
         modelContainer = container
         let state = AppState(modelContext: container.mainContext)
         _appState = StateObject(wrappedValue: state)
-        BackgroundRefreshManager.shared.refreshHandler = { await state.backgroundRefresh() }
+        BackgroundRefreshManager.shared.refreshHandler = {
+            let refreshed = await state.backgroundRefresh()
+            await DailySummaryCoordinator.shared.backgroundRefresh()
+            return refreshed
+        }
+        NotificationManager.shared.openURLHandler = { url in
+            _ = state.handleOpenURL(url)
+        }
+        DailySummaryCoordinator.shared.start(app: state)
     }
 
     var body: some Scene {
@@ -41,6 +49,9 @@ struct JobRadarApp: App {
                         if !appState.isPrioritizingQuickTaskCapture {
                             appState.tasks.reload()
                         }
+                        // Picks up a notification permission granted in
+                        // Settings and anything that changed while away.
+                        Task { await DailySummaryCoordinator.shared.appBecameActive() }
                     }
                 }
         }

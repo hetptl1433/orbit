@@ -75,6 +75,10 @@
 	<string>Orbit reads your calendars and creates or updates only Apple Calendar events linked to your timed Orbit To Dos.</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>Orbit shows your activity, sleep, workouts, heart, mobility, body measurements, and mindfulness data in private summaries. This information stays on your device unless you choose to share it.</string>
+	<key>NSLocationDefaultAccuracyReduced</key>
+	<true/>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Orbit uses your approximate location to add today's weather to your morning brief.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Orbit uses a private local connection to play your approved screen broadcast on your CarPlay display.</string>
 	<key>NSMicrophoneUsageDescription</key>

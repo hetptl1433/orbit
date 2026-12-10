@@ -5,8 +5,8 @@ import WidgetKit
 // MARK: - Widget design system
 
 /// Widget-local tokens mirror Orbit's black canvas and signal-red brand without
-/// coupling the extension to app-only UI types.
-private enum OrbitWidgetTheme {
+/// coupling the extension to app-only UI types. Shared by every widget here.
+enum OrbitWidgetTheme {
     static let canvas = Color(red: 7 / 255, green: 7 / 255, blue: 8 / 255)
     static let surface = Color(red: 17 / 255, green: 17 / 255, blue: 20 / 255)
     static let elevated = Color(red: 28 / 255, green: 28 / 255, blue: 33 / 255)
@@ -26,7 +26,7 @@ private enum OrbitWidgetTheme {
     )
 }
 
-private struct OrbitWidgetBackground: View {
+struct OrbitWidgetBackground: View {
     var body: some View {
         ZStack {
             OrbitWidgetTheme.canvas
@@ -87,15 +87,16 @@ private struct TasksProvider: TimelineProvider {
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<TasksEntry>) -> Void) {
-        let refresh = Calendar.current.date(byAdding: .minute, value: 20, to: .now)
-            ?? .now.addingTimeInterval(1_200)
-        completion(Timeline(entries: [entry()], policy: .after(refresh)))
+        let now = Date.now
+        let stored = SharedTaskStore.load()
+        let entries = TaskWidgetRefresh.entryDates(from: now).map { entry(at: $0, tasks: stored) }
+        completion(Timeline(entries: entries, policy: .after(TaskWidgetRefresh.nextReload(after: now))))
     }
 
-    private func entry() -> TasksEntry {
+    private func entry(at date: Date = .now, tasks: [TaskItem] = SharedTaskStore.load()) -> TasksEntry {
         TasksEntry(
-            date: .now,
-            tasks: SharedTaskStore.prioritized(SharedTaskStore.load())
+            date: date,
+            tasks: SharedTaskStore.prioritized(tasks, at: date)
         )
     }
 }
@@ -110,15 +111,16 @@ private struct ScheduledTasksProvider: TimelineProvider {
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<TasksEntry>) -> Void) {
-        let refresh = Calendar.current.date(byAdding: .minute, value: 15, to: .now)
-            ?? .now.addingTimeInterval(900)
-        completion(Timeline(entries: [entry()], policy: .after(refresh)))
+        let now = Date.now
+        let stored = SharedTaskStore.load()
+        let entries = TaskWidgetRefresh.entryDates(from: now).map { entry(at: $0, tasks: stored) }
+        completion(Timeline(entries: entries, policy: .after(TaskWidgetRefresh.nextReload(after: now))))
     }
 
-    private func entry() -> TasksEntry {
-        let scheduled = SharedTaskStore.prioritized(SharedTaskStore.load())
+    private func entry(at date: Date = .now, tasks: [TaskItem] = SharedTaskStore.load()) -> TasksEntry {
+        let scheduled = SharedTaskStore.prioritized(tasks, at: date)
             .filter { $0.dueDate != nil }
-        return TasksEntry(date: .now, tasks: scheduled)
+        return TasksEntry(date: date, tasks: scheduled)
     }
 }
 
@@ -145,7 +147,11 @@ private struct TasksWidgetView: View {
             } else {
                 let visibleTasks = Array(entry.tasks.prefix(limit))
                 ForEach(Array(visibleTasks.enumerated()), id: \.element.id) { index, task in
-                    TaskWidgetRow(task: task, showsDetail: family != .systemSmall)
+                    TaskWidgetRow(
+                        task: task,
+                        referenceDate: entry.date,
+                        showsDetail: family != .systemSmall
+                    )
                     if index < visibleTasks.count - 1 {
                         Rectangle()
                             .fill(OrbitWidgetTheme.separator)
@@ -236,7 +242,11 @@ private struct TasksWidgetView: View {
 private struct TaskWidgetRow: View {
     @Environment(\.widgetFamily) private var family
     let task: TaskItem
+    /// The moment this entry shows, which can be a later midnight.
+    let referenceDate: Date
     var showsDetail: Bool
+
+    private var isOverdue: Bool { task.isOverdue(at: referenceDate) }
 
     var body: some View {
         HStack(alignment: .center, spacing: 8) {
@@ -263,15 +273,15 @@ private struct TaskWidgetRow: View {
                         .lineLimit(1)
                     if showsDetail, let detail = detail(task) {
                         HStack(spacing: 4) {
-                            if task.isOverdue {
+                            if isOverdue {
                                 Circle()
                                     .fill(OrbitWidgetTheme.red)
                                     .frame(width: 4, height: 4)
                             }
                             Text(detail)
-                                .font(.caption2.weight(task.isOverdue ? .semibold : .regular))
+                                .font(.caption2.weight(isOverdue ? .semibold : .regular))
                                 .foregroundStyle(
-                                    task.isOverdue ? OrbitWidgetTheme.coral : OrbitWidgetTheme.secondaryText
+                                    isOverdue ? OrbitWidgetTheme.coral : OrbitWidgetTheme.secondaryText
                                 )
                                 .lineLimit(1)
                         }
@@ -284,10 +294,10 @@ private struct TaskWidgetRow: View {
     }
 
     private func detail(_ task: TaskItem) -> String? {
-        if task.isOverdue { return "Overdue" }
+        if isOverdue { return "Overdue" }
         if let date = task.dueDate {
             return date.formatted(
-                date: task.isDueToday ? .omitted : .abbreviated,
+                date: task.isDueToday(at: referenceDate) ? .omitted : .abbreviated,
                 time: .shortened
             )
         }
@@ -562,6 +572,7 @@ struct OrbitTasksWidgetBundle: WidgetBundle {
         OrbitTasksWidget()
         OrbitScheduledWidget()
         OrbitAssistantWidget()
+        OrbitAlertsWidget()
         if #available(iOS 18.0, *) {
             OrbitVoiceControl()
         }

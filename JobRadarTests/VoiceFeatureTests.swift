@@ -200,3 +200,87 @@ final class OrbitPendingLaunchStoreTests: XCTestCase {
         XCTAssertNil(OrbitPendingLaunchStore.consume(defaults: defaults))
     }
 }
+
+final class TaskWidgetRefreshTests: XCTestCase {
+    private var calendar: Calendar { .current }
+
+    func testTimelineHasEntriesForNowAndTheNextTwoMidnights() throws {
+        let now = try XCTUnwrap(calendar.date(from: DateComponents(
+            year: 2026, month: 12, day: 10, hour: 15, minute: 24
+        )))
+
+        let dates = TaskWidgetRefresh.entryDates(from: now)
+
+        XCTAssertEqual(dates.count, 3)
+        XCTAssertEqual(dates.first, now)
+        let tomorrow = try XCTUnwrap(calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)))
+        XCTAssertEqual(dates[1], tomorrow)
+        XCTAssertEqual(dates[2], calendar.date(byAdding: .day, value: 1, to: tomorrow))
+    }
+
+    func testMidnightEntriesStayOnDayStartsAcrossAClockChange() throws {
+        // Chile moves its clocks forward at midnight, so 6 Sep 2026 starts at 1 AM.
+        var santiago = Calendar(identifier: .gregorian)
+        santiago.timeZone = try XCTUnwrap(TimeZone(identifier: "America/Santiago"))
+        let now = try XCTUnwrap(santiago.date(from: DateComponents(
+            year: 2026, month: 9, day: 5, hour: 22
+        )))
+
+        let dates = TaskWidgetRefresh.entryDates(from: now, midnights: 3, calendar: santiago)
+
+        XCTAssertEqual(dates.count, 4)
+        for (previous, next) in zip(dates, dates.dropFirst()) {
+            XCTAssertLessThan(previous, next)
+        }
+        for (offset, date) in dates.dropFirst().enumerated() {
+            XCTAssertEqual(santiago.startOfDay(for: date), date)
+            XCTAssertEqual(santiago.component(.day, from: date), 6 + offset)
+        }
+    }
+
+    func testFallbackReloadsLeaveMostOfTheDailyBudgetForRealChanges() {
+        // WidgetKit allows each widget about 40 to 70 reloads a day.
+        let periodicReloadsPerDay = 86_400 / TaskWidgetRefresh.fallbackInterval
+        XCTAssertLessThanOrEqual(periodicReloadsPerDay, 24)
+    }
+
+    func testOrderingFollowsTheEntryDateAtMidnight() throws {
+        let now = try XCTUnwrap(calendar.date(from: DateComponents(
+            year: 2026, month: 12, day: 10, hour: 15
+        )))
+        let midnight = try XCTUnwrap(calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)))
+        let undated = TaskItem(title: "Undated", priority: .high, updatedAt: now)
+        let dueTomorrow = TaskItem(
+            title: "Due tomorrow",
+            dueDate: calendar.date(byAdding: .hour, value: 10, to: midnight),
+            updatedAt: now.addingTimeInterval(-60)
+        )
+        let dueToday = TaskItem(
+            title: "Due today",
+            dueDate: calendar.date(byAdding: .hour, value: -6, to: now),
+            updatedAt: now.addingTimeInterval(-120)
+        )
+
+        let afternoon = SharedTaskStore.prioritized([undated, dueTomorrow, dueToday], at: now)
+        XCTAssertEqual(afternoon.map(\.title), ["Due today", "Undated", "Due tomorrow"])
+        XCTAssertFalse(dueToday.isOverdue(at: now))
+        XCTAssertTrue(dueToday.isDueToday(at: now))
+
+        let atMidnight = SharedTaskStore.prioritized([undated, dueTomorrow, dueToday], at: midnight)
+        XCTAssertEqual(atMidnight.map(\.title), ["Due today", "Due tomorrow", "Undated"])
+        XCTAssertTrue(dueToday.isOverdue(at: midnight))
+        XCTAssertTrue(dueTomorrow.isDueToday(at: midnight))
+    }
+
+    func testUnreadableStoreIsNotMistakenForAnEmptyList() throws {
+        let suiteName = "com.hetpatel.jobradar.tests.unreadable.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        XCTAssertEqual(SharedTaskStore.loadIfReadable(from: defaults), [])
+
+        defaults.set(Data("not a task list".utf8), forKey: SharedTaskStore.storageKey)
+        XCTAssertNil(SharedTaskStore.loadIfReadable(from: defaults))
+        XCTAssertEqual(SharedTaskStore.load(from: defaults), [])
+    }
+}

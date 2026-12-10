@@ -7,6 +7,10 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		97D65A8DA09A65A268C9EC28 /* DailySummaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D2E4D296FA0BCBCA0C9BEEA /* DailySummaryTests.swift */; };
+		F0D958A5887110F66FECEA22 /* DailySummarySettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BB5DB881E4410F68E6C485C /* DailySummarySettingsView.swift */; };
+		0FAB5584222775B10FCCC75F /* DailySummaries.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB02F4D26680DAB771EF8725 /* DailySummaries.swift */; };
+		A16169E99635ED626A8970BB /* MorningWeather.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DE4451F86DAB252866931F9 /* MorningWeather.swift */; };
 		00A2139F9B0792C0EE61C1F1 /* TaskAlertScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5685F558140F0AD9C1B5082 /* TaskAlertScheduler.swift */; };
 		0410E675C9F89B2977505160 /* WatchTasksView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CADD225759473938F1C62DA /* WatchTasksView.swift */; };
 		063C7042816E9CC752F98992 /* IncomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE206F479CD751D793501449 /* IncomeView.swift */; };
@@ -81,6 +85,7 @@
 		A0404158FAA5A83B1C90B809 /* PreviewSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1CD217C7F45C37350D0D0993 /* PreviewSupport.swift */; };
 		A3855734E1B33BADEBE3A45A /* HealthDetailViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46498658B7ABF96C971374EB /* HealthDetailViews.swift */; };
 		A414066314D959E665988E0B /* OrbitTasksWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CE1F9303FEFE5B2C4C02E12 /* OrbitTasksWidget.swift */; };
+		390B8DD103049949CB02CE3C /* ImportantAlertsWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0635E57EFC60FABF76AE04CB /* ImportantAlertsWidget.swift */; };
 		A4DE2F91A18B9AB754DD6EE1 /* IncomeModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = C70364CB80048866885CF626 /* IncomeModels.swift */; };
 		A5BC90BC073C66272D51B06D /* SampleHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20BEFBDFA801A2B096BBBE9F /* SampleHandler.swift */; };
 		A6A027D89FD93E6AAD9540D1 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E522CD746A20A5BC8A8578A1 /* RootView.swift */; };
@@ -92,6 +97,8 @@
 		B434BBA30DBE90A56FE45ADF /* GmailAPIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F1A036D5B707AE674B293FD /* GmailAPIClient.swift */; };
 		B4542E688A2725CC0CD9C836 /* WatchVoiceSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = E10EAC59F401CF1E337C7449 /* WatchVoiceSync.swift */; };
 		B54A14AA9FA6700F5FD0F643 /* TaskShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2DE41BF9A76EFDD5DFF87DE /* TaskShared.swift */; };
+		466406D4967C6032A3770A39 /* ImportantAlerts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DD30DDCF097BD3073A3AE42 /* ImportantAlerts.swift */; };
+		A6AD1C63059994CC49DABAD2 /* ImportantAlerts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DD30DDCF097BD3073A3AE42 /* ImportantAlerts.swift */; };
 		BB02357680991FDA0A0A04D6 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E828B0E48D19E2D0EB7637AD /* SettingsView.swift */; };
 		BBB2E51451BE60D68A526F5E /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E7D5E6100301DF890FDDC22 /* APIClient.swift */; };
 		BBC8E26BD67B890A9A9B7DD8 /* AutomationsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A789E8AAFF646539E42F8A2 /* AutomationsView.swift */; };
@@ -176,6 +183,10 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		9D2E4D296FA0BCBCA0C9BEEA /* DailySummaryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailySummaryTests.swift; sourceTree = "<group>"; };
+		2BB5DB881E4410F68E6C485C /* DailySummarySettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailySummarySettingsView.swift; sourceTree = "<group>"; };
+		AB02F4D26680DAB771EF8725 /* DailySummaries.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailySummaries.swift; sourceTree = "<group>"; };
+		2DE4451F86DAB252866931F9 /* MorningWeather.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MorningWeather.swift; sourceTree = "<group>"; };
 		02C24B60AE2C3A8BC1A78717 /* CompleteTaskIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompleteTaskIntent.swift; sourceTree = "<group>"; };
 		07E6B2E1062D708BF521B592 /* WatchTaskStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchTaskStore.swift; sourceTree = "<group>"; };
 		081316B189E1395A742756AA /* JobApplication.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JobApplication.swift; sourceTree = "<group>"; };
@@ -204,6 +215,7 @@
 		391DFC943794DA167F40B608 /* LocalAssistantPromptTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalAssistantPromptTests.swift; sourceTree = "<group>"; };
 		3CDA86443BF20E616D14FE36 /* DeviceProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceProfile.swift; sourceTree = "<group>"; };
 		3CE1F9303FEFE5B2C4C02E12 /* OrbitTasksWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitTasksWidget.swift; sourceTree = "<group>"; };
+		0635E57EFC60FABF76AE04CB /* ImportantAlertsWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportantAlertsWidget.swift; sourceTree = "<group>"; };
 		3DA2545E3854B16EC3DEA8FB /* MicrosoftAuthService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MicrosoftAuthService.swift; sourceTree = "<group>"; };
 		3FF92461C5FFFF7F3BB23880 /* JobsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JobsView.swift; sourceTree = "<group>"; };
 		46498658B7ABF96C971374EB /* HealthDetailViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthDetailViews.swift; sourceTree = "<group>"; };
@@ -245,6 +257,7 @@
 		ACDE3B61367785DDDEF1C81A /* JobRadar.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = JobRadar.entitlements; sourceTree = "<group>"; };
 		B2C92CD2B8640D66E3CBCC82 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		B2DE41BF9A76EFDD5DFF87DE /* TaskShared.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskShared.swift; sourceTree = "<group>"; };
+		3DD30DDCF097BD3073A3AE42 /* ImportantAlerts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportantAlerts.swift; sourceTree = "<group>"; };
 		B5685F558140F0AD9C1B5082 /* TaskAlertScheduler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskAlertScheduler.swift; sourceTree = "<group>"; };
 		B679CD1F7C02B81E9E21257A /* HealthRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthRepository.swift; sourceTree = "<group>"; };
 		B6D3BD814E6282106B4501F3 /* FinanceModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinanceModels.swift; sourceTree = "<group>"; };
@@ -303,6 +316,7 @@
 				2460F60F2E9BFB4E156617D5 /* OpenAIRealtimeSession.swift */,
 				60E5921A406D3D257D1FB9E7 /* OrbitMirrorShared.swift */,
 				B2DE41BF9A76EFDD5DFF87DE /* TaskShared.swift */,
+				3DD30DDCF097BD3073A3AE42 /* ImportantAlerts.swift */,
 				F58CBFE7A6F1F21E7C63EF05 /* WatchTaskSync.swift */,
 				E10EAC59F401CF1E337C7449 /* WatchVoiceSync.swift */,
 			);
@@ -346,6 +360,8 @@
 				EEFE3E762F20AE0783FFFF05 /* OrbitCarPlayVideoLibrary.swift */,
 				A003E5C361168415CDA11A84 /* RealtimeClientSecretProvider.swift */,
 				B5685F558140F0AD9C1B5082 /* TaskAlertScheduler.swift */,
+				AB02F4D26680DAB771EF8725 /* DailySummaries.swift */,
+				2DE4451F86DAB252866931F9 /* MorningWeather.swift */,
 				09D2203241477E45D5C4A7F8 /* VoiceAssistantAudio.swift */,
 				24E33A918CDC8CCA401615F6 /* WatchTaskSyncService.swift */,
 			);
@@ -379,6 +395,7 @@
 				101BA336A7E6F9D9F6BBBF4A /* IncomeModelsTests.swift */,
 				391DFC943794DA167F40B608 /* LocalAssistantPromptTests.swift */,
 				0B3C3E41EBC0220B2D1900CB /* VoiceFeatureTests.swift */,
+				9D2E4D296FA0BCBCA0C9BEEA /* DailySummaryTests.swift */,
 			);
 			path = JobRadarTests;
 			sourceTree = "<group>";
@@ -597,6 +614,7 @@
 			isa = PBXGroup;
 			children = (
 				E828B0E48D19E2D0EB7637AD /* SettingsView.swift */,
+				2BB5DB881E4410F68E6C485C /* DailySummarySettingsView.swift */,
 			);
 			path = Settings;
 			sourceTree = "<group>";
@@ -607,6 +625,7 @@
 				9D61703E02BC806EF8E7ABB2 /* Info.plist */,
 				4EE857CFC8FF53BB99E83840 /* OrbitTasksWidget.entitlements */,
 				3CE1F9303FEFE5B2C4C02E12 /* OrbitTasksWidget.swift */,
+				0635E57EFC60FABF76AE04CB /* ImportantAlertsWidget.swift */,
 			);
 			path = OrbitTasksWidget;
 			sourceTree = "<group>";
@@ -844,6 +863,7 @@
 				704D0A9D21814FB283C0FD48 /* IncomeModelsTests.swift in Sources */,
 				2FC92545B44BBCEE42A378D4 /* LocalAssistantPromptTests.swift in Sources */,
 				856A9771534F82087D626F20 /* VoiceFeatureTests.swift in Sources */,
+				97D65A8DA09A65A268C9EC28 /* DailySummaryTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -856,7 +876,9 @@
 				7E2A5D5BF8A4A9C5A6E65F87 /* OpenAIRealtimeSession.swift in Sources */,
 				3E927FB45D3B1416F8FF6CE6 /* OrbitMirrorShared.swift in Sources */,
 				A414066314D959E665988E0B /* OrbitTasksWidget.swift in Sources */,
+				390B8DD103049949CB02CE3C /* ImportantAlertsWidget.swift in Sources */,
 				B54A14AA9FA6700F5FD0F643 /* TaskShared.swift in Sources */,
+				466406D4967C6032A3770A39 /* ImportantAlerts.swift in Sources */,
 				FABE4A082F1034A3C64583E4 /* WatchTaskSync.swift in Sources */,
 				5105CD8ABC0A3BCB67D7C936 /* WatchVoiceSync.swift in Sources */,
 			);
@@ -938,11 +960,15 @@
 				9CFA273CAF5A90E0A546C750 /* ReminderRepository.swift in Sources */,
 				A6A027D89FD93E6AAD9540D1 /* RootView.swift in Sources */,
 				BB02357680991FDA0A0A04D6 /* SettingsView.swift in Sources */,
+				F0D958A5887110F66FECEA22 /* DailySummarySettingsView.swift in Sources */,
 				CEFDD22DD4CE2E3154D9724F /* SetupServicesView.swift in Sources */,
 				5ADE4127244D6FF9B999D033 /* StateViews.swift in Sources */,
 				00A2139F9B0792C0EE61C1F1 /* TaskAlertScheduler.swift in Sources */,
+				0FAB5584222775B10FCCC75F /* DailySummaries.swift in Sources */,
+				A16169E99635ED626A8970BB /* MorningWeather.swift in Sources */,
 				13FF521C657868965DBACEF1 /* TaskRepository.swift in Sources */,
 				BECC2A29A8F8645D2E5F5EAF /* TaskShared.swift in Sources */,
+				A6AD1C63059994CC49DABAD2 /* ImportantAlerts.swift in Sources */,
 				45FEE3D71293E4ABF6D63D6D /* TasksView.swift in Sources */,
 				79E1184541C0E5A652207C9F /* UnifiedEmailModels.swift in Sources */,
 				8F6DAA54D60397D1C70E2BB0 /* UserSession.swift in Sources */,

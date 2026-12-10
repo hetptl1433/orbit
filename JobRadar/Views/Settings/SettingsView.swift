@@ -22,7 +22,6 @@ struct SettingsView: View {
     @EnvironmentObject private var app: AppState
     @Environment(\.dismiss) private var dismiss
     @AppStorage(AppearanceMode.storageKey) private var appearanceRaw = AppearanceMode.system.rawValue
-    @AppStorage("dailyBriefEnabled") private var dailyBriefEnabled = true
     @AppStorage(AppConfig.openAIModelPreferenceKey)
     private var selectedTextModel = AppConfig.bundledOpenAIModel
     @AppStorage(AppConfig.openAIRealtimeModelPreferenceKey)
@@ -401,14 +400,11 @@ struct SettingsView: View {
 
     private var notificationsSection: some View {
         Section("Notifications") {
-            Toggle("Morning brief", isOn: $dailyBriefEnabled)
-                .tint(AppTheme.brand)
-                .onChange(of: dailyBriefEnabled) { _, enabled in
-                    Task {
-                        if enabled { await app.notifications.scheduleDailyDigest(hour: 6) }
-                        else { app.notifications.cancelDailyDigest() }
-                    }
-                }
+            NavigationLink {
+                DailySummarySettingsView()
+            } label: {
+                Label("Daily summaries", systemImage: "sun.horizon")
+            }
             Button("Enable notifications") { Task { await app.notifications.requestAuthorization() } }
         }
     }

@@ -2,7 +2,6 @@ import AppIntents
 import AlarmKit
 import Foundation
 import UserNotifications
-import WidgetKit
 
 struct CompleteReminderIntent: AppIntent {
     static var title: LocalizedStringResource = "Complete Orbit Reminder"
@@ -23,8 +22,8 @@ struct CompleteReminderIntent: AppIntent {
             )
             if #available(iOS 26.0, *) { try? AlarmManager.shared.cancel(id: id) }
             SharedCalendarEventDeletion.remove(identifier: task.appleCalendarEventID)
-            WidgetCenter.shared.reloadTimelines(ofKind: "OrbitTasksWidget")
-            WidgetCenter.shared.reloadTimelines(ofKind: "OrbitRemindersWidget")
+            TaskWidgetRefresh.reload()
+            TaskStoreChangeSignal.post()
             return .result()
         }
 
@@ -37,7 +36,8 @@ struct CompleteReminderIntent: AppIntent {
         )
         if #available(iOS 26.0, *) { try? AlarmManager.shared.cancel(id: id) }
         SharedCalendarEventDeletion.remove(identifier: reminder.relatedCalendarEventID)
-        WidgetCenter.shared.reloadTimelines(ofKind: "OrbitRemindersWidget")
+        TaskWidgetRefresh.reload()
+        TaskStoreChangeSignal.post()
         return .result()
     }
 }

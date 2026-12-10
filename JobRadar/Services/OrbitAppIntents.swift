@@ -1,6 +1,5 @@
 import AppIntents
 import Foundation
-import WidgetKit
 
 enum OrbitIntentAlertStyle: String, AppEnum {
     case alarm, notification, none
@@ -167,21 +166,33 @@ private enum OrbitIntentWriter {
             dueDate: dueDate,
             alertStyle: dueDate == nil ? .none : alertStyle
         )
-        var values = SharedTaskStore.load()
+        // Never save over a list that is stored but unreadable.
+        guard var values = SharedTaskStore.loadIfReadable() else { return nil }
         values.append(item)
         _ = SharedTaskStore.save(values)
+        // Refresh the widgets now: the alert and Calendar steps below can take
+        // a while, and the new To Do should not wait for them.
+        changed()
         await TaskAlertScheduler.shared.synchronize(task: item)
 
         if dueDate != nil, OrbitIntegrationPreferences.appleCalendarSyncEnabled,
            let identifier = try? AppleCalendarService().synchronize(item) {
             item.appleCalendarEventID = identifier
-            if let index = values.firstIndex(where: { $0.id == item.id }) {
-                values[index] = item
-                _ = SharedTaskStore.save(values)
+            // Read again: the store may have changed during the awaits above.
+            if var latest = SharedTaskStore.loadIfReadable(),
+               let index = latest.firstIndex(where: { $0.id == item.id }) {
+                latest[index].appleCalendarEventID = identifier
+                _ = SharedTaskStore.save(latest)
+                changed()
             }
         }
-        WidgetCenter.shared.reloadAllTimelines()
         return item
+    }
+
+    private static func changed() {
+        TaskWidgetRefresh.reload()
+        // This runs inside the app, which may already be open behind Siri.
+        TaskStoreChangeSignal.post()
     }
 
 }

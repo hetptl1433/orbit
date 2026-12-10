@@ -9,6 +9,34 @@ import UserNotifications
 final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
     static let shared = NotificationManager()
     private let center = UNUserNotificationCenter.current()
+    /// Opens the Orbit link a tapped notification carries.
+    var openURLHandler: (@MainActor (URL) -> Void)?
+
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        if let route = response.notification.request.content.userInfo["orbitURL"] as? String,
+           let url = URL(string: route) {
+            Task { @MainActor in self.openURLHandler?(url) }
+        }
+        completionHandler()
+    }
+
+    /// Summaries still show while Orbit is open. Other alerts keep their
+    /// earlier behavior and stay quiet in the foreground.
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        if notification.request.content.categoryIdentifier == DailySummaryScheduler.categoryIdentifier {
+            completionHandler([.banner, .list, .sound])
+        } else {
+            completionHandler([])
+        }
+    }
 
     func requestAuthorization() async {
         _ = try? await center.requestAuthorization(options: [.alert, .badge, .sound])
@@ -79,20 +107,6 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         center.removePendingNotificationRequests(withIdentifiers: ["orbit-task-\(id.uuidString)"])
     }
 
-    func scheduleDailyDigest(hour: Int = 6) async {
-        center.removePendingNotificationRequests(withIdentifiers: ["daily-brief"])
-        let content = UNMutableNotificationContent()
-        content.title = AppConfig.appName
-        content.body = "Your morning brief is ready."
-        content.sound = .default
-        let trigger = UNCalendarNotificationTrigger(dateMatching: DateComponents(hour: hour, minute: 0), repeats: true)
-        try? await center.add(UNNotificationRequest(identifier: "daily-brief", content: content, trigger: trigger))
-    }
-
-    func cancelDailyDigest() {
-        center.removePendingNotificationRequests(withIdentifiers: ["daily-brief"])
-    }
-
     func rescheduleAll(_ applications: [JobApplicationDTO]) async {
         for application in applications { await scheduleReminder(for: application) }
     }
@@ -119,7 +133,8 @@ final class BackgroundRefreshManager {
 
     func schedule() {
         let request = BGAppRefreshTaskRequest(identifier: Self.identifier)
-        request.earliestBeginDate = Date(timeIntervalSinceNow: 4 * 60 * 60)
+        // iOS still decides when it runs; this only says how soon it may.
+        request.earliestBeginDate = DailySummaryCoordinator.shared.preferredRefreshDate()
         try? BGTaskScheduler.shared.submit(request)
     }
 }

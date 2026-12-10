@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     }
 
     func applicationDidEnterBackground(_ application: UIApplication) {
+        DailySummaryCoordinator.shared.appDidEnterBackground()
         BackgroundRefreshManager.shared.schedule()
     }
 

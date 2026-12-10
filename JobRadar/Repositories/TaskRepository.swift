@@ -1,5 +1,6 @@
+import Combine
 import Foundation
-import WidgetKit
+import UIKit
 
 @MainActor
 final class TaskRepository: ObservableObject {
@@ -12,6 +13,7 @@ final class TaskRepository: ObservableObject {
 
     private let appleCalendar = AppleCalendarService()
     private let watchSync: WatchTaskSyncService
+    private var observers: Set<AnyCancellable> = []
 
     var prioritizedOpen: [TaskItem] { SharedTaskStore.prioritized(tasks) }
     var today: [TaskItem] {
@@ -27,6 +29,7 @@ final class TaskRepository: ObservableObject {
         }
         watchSync.start()
         reload()
+        observeOutsideChanges()
         calendarSyncEnabled = OrbitIntegrationPreferences.appleCalendarSyncEnabled
         let migratedIDs = Set(migrated.map(\.id))
         let storedTasks = tasks.filter { !migratedIDs.contains($0.id) }
@@ -49,8 +52,40 @@ final class TaskRepository: ObservableObject {
         watchSync.publish(tasks: tasks)
     }
 
+    /// Widget buttons, Siri and Shortcuts write the same store outside this
+    /// object. Start every change from the stored list, so a change made there
+    /// since the last reload (such as a To Do ticked off on the widget just
+    /// before Quick Add opened) is kept rather than written over.
+    private func adoptStoredTasks() {
+        guard let stored = SharedTaskStore.loadIfReadable(), stored != tasks else { return }
+        tasks = stored
+    }
+
+    private func observeOutsideChanges() {
+        TaskStoreChangeObserver.shared.start()
+        NotificationCenter.default.publisher(for: TaskStoreChangeObserver.didChange)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard let self else { return }
+                let previous = tasks
+                adoptStoredTasks()
+                if tasks != previous { watchSync.publish(tasks: tasks) }
+            }
+            .store(in: &observers)
+        // Midnight, a time zone change or a clock change moves items between
+        // Today and Overdue with no write. Redraw the lists and the widgets.
+        NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.objectWillChange.send()
+                TaskWidgetRefresh.reload()
+            }
+            .store(in: &observers)
+    }
+
     @discardableResult
     func add(_ item: TaskItem) -> Bool {
+        adoptStoredTasks()
         var value = item
         value.title = value.title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !value.title.isEmpty else { return false }
@@ -66,6 +101,7 @@ final class TaskRepository: ObservableObject {
 
     @discardableResult
     func update(_ item: TaskItem) -> Bool {
+        adoptStoredTasks()
         guard let index = tasks.firstIndex(where: { $0.id == item.id }) else { return false }
         let previous = tasks[index]
         var value = item
@@ -80,6 +116,7 @@ final class TaskRepository: ObservableObject {
 
     @discardableResult
     func toggle(_ item: TaskItem) -> Bool {
+        adoptStoredTasks()
         guard let current = tasks.first(where: { $0.id == item.id }) else { return false }
         return setCompletion(item.id, isCompleted: !current.isCompleted)
     }
@@ -88,6 +125,7 @@ final class TaskRepository: ObservableObject {
     /// idempotent even if the task changed during the undo window.
     @discardableResult
     func setCompletion(_ id: UUID, isCompleted: Bool) -> Bool {
+        adoptStoredTasks()
         guard let index = tasks.firstIndex(where: { $0.id == id }) else { return false }
         guard tasks[index].isCompleted != isCompleted else { return true }
         let previous = tasks
@@ -110,6 +148,7 @@ final class TaskRepository: ObservableObject {
 
     @discardableResult
     func delete(_ item: TaskItem) -> Bool {
+        adoptStoredTasks()
         guard let index = tasks.firstIndex(where: { $0.id == item.id }) else { return false }
         let previous = tasks
         tasks.remove(at: index)
@@ -127,6 +166,7 @@ final class TaskRepository: ObservableObject {
 
     @discardableResult
     func reschedule(_ item: TaskItem, to date: Date?) -> Bool {
+        adoptStoredTasks()
         guard var value = tasks.first(where: { $0.id == item.id }) else { return false }
         value.dueDate = date
         return update(value)
@@ -181,6 +221,7 @@ final class TaskRepository: ObservableObject {
 
     func reconcileWithAppleCalendar() {
         guard calendarSyncEnabled else { return }
+        adoptStoredTasks()
         do {
             // This runs on every calendar refresh, and usually nothing was
             // edited in Calendar. Only save, reload widgets, and reschedule
@@ -207,6 +248,7 @@ final class TaskRepository: ObservableObject {
     /// Only tasks the user explicitly created from a calendar event are linked.
     /// Subsequent provider changes update that task; unrelated events are ignored.
     func mergeLinkedCalendarEvents(_ events: [UnifiedCalendarEvent]) {
+        adoptStoredTasks()
         let byID = Dictionary(events.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var changedIDs: [UUID] = []
         for index in tasks.indices {
@@ -263,8 +305,36 @@ final class TaskRepository: ObservableObject {
     private func persist() -> Bool {
         guard SharedTaskStore.save(tasks) else { return false }
         watchSync.publish(tasks: tasks)
-        WidgetCenter.shared.reloadTimelines(ofKind: "OrbitTasksWidget")
-        WidgetCenter.shared.reloadTimelines(ofKind: "OrbitRemindersWidget")
+        TaskWidgetRefresh.reload()
         return true
+    }
+}
+
+/// Turns the cross-process `TaskStoreChangeSignal` into a main-thread
+/// `NotificationCenter` post, so observers never handle a raw C callback.
+final class TaskStoreChangeObserver {
+    static let shared = TaskStoreChangeObserver()
+    static let didChange = Notification.Name("orbit.taskStoreChangedElsewhere")
+
+    private var isStarted = false
+
+    private init() {}
+
+    func start() {
+        guard !isStarted else { return }
+        isStarted = true
+        // `shared` lives for the whole process, so the unretained pointer is safe.
+        CFNotificationCenterAddObserver(
+            CFNotificationCenterGetDarwinNotifyCenter(),
+            Unmanaged.passUnretained(self).toOpaque(),
+            { _, _, _, _, _ in
+                DispatchQueue.main.async {
+                    NotificationCenter.default.post(name: TaskStoreChangeObserver.didChange, object: nil)
+                }
+            },
+            TaskStoreChangeSignal.name as CFString,
+            nil,
+            .deliverImmediately
+        )
     }
 }

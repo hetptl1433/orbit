@@ -1,5 +1,6 @@
 import AppIntents
 import Foundation
+import WidgetKit
 
 enum TaskPriority: String, Codable, CaseIterable, Identifiable, Sendable {
     case low, normal, high
@@ -83,14 +84,20 @@ struct TaskItem: Codable, Identifiable, Hashable, Sendable {
         self.alertStyle = alertStyle
     }
 
-    var isOverdue: Bool {
+    var isOverdue: Bool { isOverdue(at: .now) }
+
+    var isDueToday: Bool { isDueToday(at: .now) }
+
+    /// Overdue as seen at `date`. Widgets prepare entries for later moments,
+    /// such as midnight, so they cannot read the current clock.
+    func isOverdue(at date: Date, calendar: Calendar = .current) -> Bool {
         guard !isCompleted, let dueDate else { return false }
-        return dueDate < Calendar.current.startOfDay(for: .now)
+        return dueDate < calendar.startOfDay(for: date)
     }
 
-    var isDueToday: Bool {
+    func isDueToday(at date: Date, calendar: Calendar = .current) -> Bool {
         guard let dueDate else { return false }
-        return Calendar.current.isDateInToday(dueDate)
+        return calendar.isDate(dueDate, inSameDayAs: date)
     }
 
     var effectiveAlertStyle: TaskAlertStyle { alertStyle ?? .alarm }
@@ -148,9 +155,19 @@ enum SharedTaskStore {
     }
 
     static func load(from defaults: UserDefaults) -> [TaskItem] {
-        guard let data = defaults.data(forKey: storageKey),
-              let tasks = try? JSONDecoder().decode([TaskItem].self, from: data) else { return [] }
-        return tasks
+        loadIfReadable(from: defaults) ?? []
+    }
+
+    /// The stored list, or nil when something is stored but cannot be read.
+    /// A writer must not treat unreadable data as an empty list, or its next
+    /// save would erase every To Do.
+    static func loadIfReadable() -> [TaskItem]? {
+        loadIfReadable(from: defaults)
+    }
+
+    static func loadIfReadable(from defaults: UserDefaults) -> [TaskItem]? {
+        guard let data = defaults.data(forKey: storageKey) else { return [] }
+        return try? JSONDecoder().decode([TaskItem].self, from: data)
     }
 
     @discardableResult
@@ -195,12 +212,16 @@ enum SharedTaskStore {
         return save(tasks, to: defaults)
     }
 
-    static func prioritized(_ tasks: [TaskItem], includingCompleted: Bool = false) -> [TaskItem] {
+    static func prioritized(
+        _ tasks: [TaskItem],
+        includingCompleted: Bool = false,
+        at date: Date = .now
+    ) -> [TaskItem] {
         tasks
             .filter { includingCompleted || !$0.isCompleted }
             .sorted { lhs, rhs in
-                let a = rank(lhs)
-                let b = rank(rhs)
+                let a = rank(lhs, at: date)
+                let b = rank(rhs, at: date)
                 if a != b { return a < b }
                 if lhs.dueDate != rhs.dueDate {
                     return (lhs.dueDate ?? .distantFuture) < (rhs.dueDate ?? .distantFuture)
@@ -255,12 +276,73 @@ enum SharedTaskStore {
         UserDefaults(suiteName: appGroupID) ?? .standard
     }
 
-    private static func rank(_ task: TaskItem) -> Int {
-        if task.isOverdue { return 0 }
-        if task.isDueToday { return 1 }
+    private static func rank(_ task: TaskItem, at date: Date) -> Int {
+        if task.isOverdue(at: date) { return 0 }
+        if task.isDueToday(at: date) { return 1 }
         if task.priority == .high { return 2 }
         if task.source == .ai || task.source == .email { return 3 }
         return 4
+    }
+}
+
+/// Keeps the To Do widgets in step with the task store.
+enum TaskWidgetRefresh {
+    /// The Alerts widget reads the task store too, for overdue and due-soon To Dos.
+    static let kinds = ["OrbitTasksWidget", "OrbitRemindersWidget", ImportantAlertsStore.widgetKind]
+
+    /// The widgets ask for a fresh timeline this often even when nothing
+    /// changed. Every write already reloads them, so this only catches a reload
+    /// the system dropped. WidgetKit gives each widget roughly 40 to 70 reloads
+    /// a day; polling every 15 or 20 minutes used all of it, so reloads after a
+    /// task was added from Siri, the Watch or the background were held back.
+    static let fallbackInterval: TimeInterval = 60 * 60
+
+    /// Call after every write to the task store.
+    static func reload() {
+        for kind in kinds {
+            WidgetCenter.shared.reloadTimelines(ofKind: kind)
+        }
+    }
+
+    /// The moments a timeline needs an entry for: now, then each coming local
+    /// midnight, when today's items become overdue and tomorrow's become
+    /// today's. Those changes happen with no write, so no reload marks them.
+    static func entryDates(
+        from now: Date,
+        midnights: Int = 2,
+        calendar: Calendar = .current
+    ) -> [Date] {
+        var dates = [now]
+        var day = calendar.startOfDay(for: now)
+        for _ in 0..<midnights {
+            guard let next = calendar.date(byAdding: .day, value: 1, to: day) else { break }
+            // Where a clock change skips midnight, the day starts at 1 AM.
+            day = calendar.startOfDay(for: next)
+            dates.append(day)
+        }
+        return dates
+    }
+
+    static func nextReload(after now: Date) -> Date {
+        now.addingTimeInterval(fallbackInterval)
+    }
+}
+
+/// Tells a running Orbit app that another process (a widget button, Siri or
+/// Shortcuts) changed the task store, so its list does not stay stale and a
+/// later save cannot write over the change.
+enum TaskStoreChangeSignal {
+    /// Prefixed with the App Group so it can cross extension sandboxes.
+    static let name = "\(SharedTaskStore.appGroupID).tasks-changed"
+
+    static func post() {
+        CFNotificationCenterPostNotification(
+            CFNotificationCenterGetDarwinNotifyCenter(),
+            CFNotificationName(name as CFString),
+            nil,
+            nil,
+            true
+        )
     }
 }
 

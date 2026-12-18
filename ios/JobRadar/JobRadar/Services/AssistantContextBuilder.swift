@@ -38,44 +38,75 @@ struct AssistantContextBuilder {
         return snapshot
     }
 
-    func context(for prompt: String) -> AssistantContext {
+    func context(for prompt: String, financeOnly: Bool = false) -> AssistantContext {
         var lines: [String] = []
         let lowerPrompt = prompt.lowercased()
         lines.append("Connections: Gmail \(app.connections.gmailConnected ? "connected" : "not connected"), Outlook \(app.connections.outlookConnected ? "connected" : "not connected"), Calendar \(app.calendar.connectedProviders.map(\.label).sorted().joined(separator: ", ")), Health \(app.connections.healthConnected ? "connected" : "not connected").")
 
+        let asksAboutFinance = AssistantFinanceIntent.matches(prompt)
+        let asksAboutIncome = AssistantFinanceIntent.income(prompt)
+        if asksAboutFinance {
+            if !shareFinance {
+                lines.append("Finance access is OFF. The owner can enable Allow Finance summary in Assistant in Finance or the chat menu.")
+            } else {
+                switch app.finance.state {
+                case .loaded: break
+                case .idle, .loading: lines.append("Finance data is not loaded yet; amounts are unavailable.")
+                case .empty, .disconnected: lines.append("No connected Finance accounts are available.")
+                case .failed: lines.append("Finance could not be loaded; amounts are unavailable.")
+                }
+            }
+        }
+
         if shareFinance, case let .loaded(finance) = app.finance.state {
             let code = finance.currencyCode
             lines.append("User-approved Finance summary (currency \(code)):")
-            lines.append("- cash=\(finance.totalCash); credit-card balance=\(finance.totalCreditBalance); investments=\(finance.totalInvestments); current-month inflow=\(finance.adjustedMonthlyInflow); spending=\(finance.adjustedMonthlyOutflow); net=\(finance.monthlyNetFlow)")
+            lines.append("- Cash: \(finance.totalCash) \(code); credit-card balance: \(finance.totalCreditBalance) \(code); investments: \(finance.totalInvestments) \(code).")
+            lines.append("- Current month inflow: \(finance.adjustedMonthlyInflow) \(code); spending: \(finance.adjustedMonthlyOutflow) \(code); net cash flow: \(finance.monthlyNetFlow) \(code).")
+            lines.append("- Inflow is not necessarily income. Spending excludes card payments and transfers.")
+            lines.append("- Snapshot updated: \(finance.lastUpdatedAt ?? "unknown").")
+            if app.finance.refreshError != nil { lines.append("- Showing saved Finance data; latest refresh failed.") }
 
-            let asksAboutFinance = [
-                "money", "finance", "account", "balance", "cash", "card", "credit",
-                "spend", "spent", "transaction", "bill", "subscription", "income",
-                "earn", "paid", "paycheck", "salary", "wage", "inflow", "outflow"
-            ].contains { lowerPrompt.contains($0) }
-            let asksAboutIncome = [
-                "income", "earn", "paid", "paycheck", "salary", "wage", "employer",
-                "annual", "year to date", "ytd"
-            ].contains { lowerPrompt.contains($0) }
+            if asksAboutFinance {
+                let spending = FinanceSpendingAnalysis.make(overview: finance, period: .thisMonth)
+                lines.append("Current-month spending by category (computed by Orbit from available records, \(code)):")
+                for category in spending.categories.prefix(12) {
+                    lines.append("- \(category.name): \(category.amount) \(code).")
+                }
+                if spending.categories.count > 12 {
+                    lines.append("- \(spending.categories.count - 12) additional categories not shown.")
+                }
+                if let largest = spending.largestTransaction {
+                    lines.append("- Largest recorded purchase: \(largest.displayName), \(largest.amount) \(code), \(largest.date).")
+                }
+                lines.append("Accounts:")
+            }
 
             if asksAboutFinance {
                 for account in finance.accounts.prefix(20) {
                     lines.append("- account: \(account.maskedName); institution=\(account.institutionName); type=\(account.kind.label); balance=\(account.currentBalance) \(account.currencyCode)")
                 }
+                if finance.accounts.count > 20 { lines.append("- \(finance.accounts.count - 20) additional accounts not shown.") }
             }
 
             if asksAboutFinance, !asksAboutIncome, !finance.recentTransactions.isEmpty {
                 lines.append("Accounting rule: count only nature=purchase as spending. Credit-card payments and account transfers stay visible as activity but must never be added to spending or income.")
                 lines.append("Recent normalized transactions:")
-                for transaction in finance.recentTransactions.prefix(15) {
-                    lines.append("- \(transaction.date); \(transaction.displayName); \(transaction.direction.rawValue)=\(transaction.amount) \(transaction.currencyCode); category=\(transaction.displayCategory); nature=\(transaction.resolvedNature.rawValue); countsAsSpending=\(transaction.countsAsSpending)")
+                for transaction in finance.recentTransactions.sorted(by: { $0.date > $1.date }).prefix(financeOnly ? 40 : 15) {
+                    lines.append("- \(transaction.date); \(transaction.displayName); \(transaction.direction.rawValue)=\(transaction.amount) \(transaction.currencyCode); category=\(transaction.displayCategory); nature=\(transaction.resolvedNature.rawValue); pending=\(transaction.pending)")
+                }
+                let limit = financeOnly ? 40 : 15
+                if finance.recentTransactions.count > limit {
+                    lines.append("- \(finance.recentTransactions.count - limit) additional transactions not shown. Do not use this sample for totals.")
                 }
             }
 
             if asksAboutIncome, case let .loaded(income) = app.finance.incomeState {
                 lines.append("DETERMINISTIC INCOME TOOL RESULT (do not recompute or relabel inflow as income):")
                 for summary in income.summaries {
-                    lines.append("- currency=\(summary.currencyCode); confirmed posted this month=\(summary.thisMonth.confirmed); pending income=\(summary.thisMonth.pending); needs review excluded=\(summary.thisMonth.needsReview); confirmed last month=\(summary.lastMonth.confirmed); change amount=\(summary.changeAmount.map { String(describing: $0) } ?? "undefined"); change percent=\(summary.changePercent.map { String(describing: $0) } ?? "undefined"); confirmed YTD=\(summary.yearToDate); average monthly=\(summary.averageMonthly); estimated annual=\(summary.estimatedAnnual.map { String(describing: $0) } ?? "unavailable")")
+                    lines.append("- \(summary.currencyCode) \(summary.amountBasis.rawValue): confirmed posted this month=\(summary.thisMonth.confirmed); pending=\(summary.thisMonth.pending); needs review excluded=\(summary.thisMonth.needsReview).")
+                    lines.append("- \(summary.currencyCode): confirmed last month=\(summary.lastMonth.confirmed); confirmed YTD=\(summary.yearToDate); average monthly=\(summary.averageMonthly).")
+                    lines.append("- \(summary.currencyCode): estimated annual=\(summary.estimatedAnnual.map { String(describing: $0) } ?? "unavailable"); month change=\(summary.changeAmount.map { String(describing: $0) } ?? "undefined"); change percent=\(summary.changePercent.map { String(describing: $0) } ?? "undefined").")
                     for source in summary.sources.prefix(20) {
                         lines.append("- income source: \(source.name); type=\(source.type.rawValue); frequency=\(source.frequency.rawValue); this month=\(source.thisMonth); YTD=\(source.yearToDate); average deposit=\(source.averagePayment); next expected=\(source.nextExpectedPaymentDate ?? "unavailable"); user confirmed=\(source.userConfirmed)")
                     }
@@ -89,7 +120,13 @@ struct AssistantContextBuilder {
                         lines.append("- expected (not guaranteed): \(paycheck.sourceName); date=\(paycheck.date); estimated amount=\(paycheck.estimatedAmount) \(summary.currencyCode)")
                     }
                 }
+            } else if asksAboutIncome {
+                lines.append("Confirmed income data is unavailable; do not substitute inflow for income.")
             }
+        }
+
+        if financeOnly {
+            return AssistantContext(userName: app.user?.firstName ?? "the user", lines: lines)
         }
 
         if !app.tasks.prioritizedOpen.isEmpty {

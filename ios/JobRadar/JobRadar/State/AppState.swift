@@ -79,7 +79,7 @@ final class AppState: ObservableObject {
     @Published private(set) var connections = ConnectionStatus()
     @Published var alert: AppAlert?
     /// Where typed Orbit Chat runs. On-device is the default, so chat works
-    /// without an OpenAI key and never sends the conversation off the iPhone.
+    /// without an OpenAI key; explicit public web searches use a separate provider.
     @Published var assistantEngine: AssistantEngine {
         didSet {
             UserDefaults.standard.set(assistantEngine.rawValue, forKey: AppConfig.assistantEnginePreferenceKey)
@@ -1302,6 +1302,8 @@ final class AppState: ObservableObject {
         defaults.removeObject(forKey: Keys.gmailAccounts)
         defaults.removeObject(forKey: Keys.emailAccounts)
         defaults.removeObject(forKey: Keys.calendarProviders)
+        KeychainStore.remove(OrbitWebSearch.keychainKey)
+        defaults.removeObject(forKey: "orbit.ai.financeContextEnabled")
         if clearSetup {
             defaults.set(false, forKey: Keys.setupComplete)
             defaults.removeObject(forKey: Keys.gmailDisabled)

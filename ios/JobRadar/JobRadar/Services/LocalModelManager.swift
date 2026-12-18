@@ -781,13 +781,13 @@ final class LocalModelManager: ObservableObject {
         // Orbit's dense data lines average a little over three characters per
         // token. Measure the real prompt and shrink until it fits.
         var dataBudget = Int(Double(spareTokens) * 3.2)
-        for _ in 0..<3 {
+        for _ in 0..<6 {
             let input = try await container.prepare(
                 input: Self.input(for: makeRequest(dataBudget), thinking: plan.thinking)
             )
             let overflow = input.text.tokens.size - option.promptTokenBudget
             if overflow <= 0 { return input }
-            dataBudget -= overflow * 4 + 100
+            dataBudget = max(0, min(dataBudget / 2, dataBudget - overflow * 4 - 100))
             guard dataBudget > 0 else { break }
         }
         return baseline

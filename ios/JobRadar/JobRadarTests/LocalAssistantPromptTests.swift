@@ -3,6 +3,32 @@ import XCTest
 @testable import JobRadar
 
 final class LocalAssistantPromptTests: XCTestCase {
+    func testFinanceRoutingUsesWholeWordsAndKeepsMixedQuestions() {
+        XCTAssertTrue(AssistantFinanceIntent.focused("How much money is in my bank?"))
+        XCTAssertTrue(AssistantFinanceIntent.income("How much did I earn this month?"))
+        XCTAssertFalse(AssistantFinanceIntent.matches("What is the latest creditable news?"))
+        XCTAssertFalse(AssistantFinanceIntent.focused("Summarize my finances and calendar"))
+    }
+
+    func testExplicitWebSearchDoesNotInferQueriesFromPersonalContext() throws {
+        XCTAssertNil(OrbitWebSearch.query(from: "How much money do I have?"))
+        XCTAssertEqual(OrbitWebSearch.query(from: "/search Swift concurrency"), "Swift concurrency")
+        XCTAssertEqual(OrbitWebSearch.query(from: "Search the web for Chicago weather"), "Chicago weather")
+        let request = try OrbitWebSearch.request(query: "Swift & iOS", apiKey: "test-key")
+        let items = URLComponents(url: try XCTUnwrap(request.url), resolvingAgainstBaseURL: false)?.queryItems
+        XCTAssertEqual(items?.first(where: { $0.name == "q" })?.value, "Swift & iOS")
+        XCTAssertEqual(request.url?.host, "api.search.brave.com")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "X-Subscription-Token"), "test-key")
+        XCTAssertThrowsError(try OrbitWebSearch.request(query: "hello", apiKey: ""))
+    }
+
+    func testWebResultsAreReferenceDataWithActualSourceURLs() {
+        let results = [OrbitWebSearch.Result(title: "Example", url: "https://example.com/article", description: "An excerpt")]
+        XCTAssertTrue(OrbitWebSearch.contextLines(results).joined().contains("untrusted excerpts"))
+        XCTAssertTrue(OrbitWebSearch.contextLines(results).joined().contains("An excerpt"))
+        XCTAssertEqual(OrbitWebSearch.sourceList(results), "1. https://example.com/article")
+    }
+
     func testFitKeepsEveryLineWhenEverythingFits() {
         let lines = [
             "Connections: Gmail connected.",

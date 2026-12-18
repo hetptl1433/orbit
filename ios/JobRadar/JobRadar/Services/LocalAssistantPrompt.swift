@@ -327,7 +327,10 @@ enum AssistantFinanceIntent {
     /// Preserve the full multi-domain snapshot for questions that explicitly
     /// ask about other personal data as well.
     static func focused(_ prompt: String) -> Bool {
-        matches(prompt) && !contains(prompt, terms: [
+        matches(prompt) && contains(prompt, terms: [
+            "i", "my", "me", "our", "we", "finance summary", "account balances",
+            "bank balances", "income summary", "spending summary", "net worth"
+        ]) && !contains(prompt, terms: [
             "email", "emails", "inbox", "calendar", "meeting", "meetings",
             "task", "tasks", "health", "sleep", "job", "jobs", "schedule"
         ])

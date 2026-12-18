@@ -8,6 +8,7 @@ final class LocalAssistantPromptTests: XCTestCase {
         XCTAssertTrue(AssistantFinanceIntent.income("How much did I earn this month?"))
         XCTAssertFalse(AssistantFinanceIntent.matches("What is the latest creditable news?"))
         XCTAssertFalse(AssistantFinanceIntent.focused("Summarize my finances and calendar"))
+        XCTAssertFalse(AssistantFinanceIntent.focused("What is a bank?"))
     }
 
     func testExplicitWebSearchDoesNotInferQueriesFromPersonalContext() throws {

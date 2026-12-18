@@ -30,10 +30,27 @@ jobs:
             -skipPackagePluginValidation \
             CODE_SIGNING_ALLOWED=NO \
             build 2>&1 | tee build.log
+      - name: Run assistant regression tests
+        working-directory: ios/JobRadar
+        shell: bash
+        run: |
+          set -o pipefail
+          DEVICE_ID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for devices in json.load(sys.stdin)["devices"].values() for d in devices if d["name"].startswith("iPhone")))')
+          xcodebuild \
+            -project JobRadar.xcodeproj \
+            -scheme JobRadar \
+            -destination "platform=iOS Simulator,id=$DEVICE_ID" \
+            -skipPackagePluginValidation \
+            -parallel-testing-enabled NO \
+            -only-testing:JobRadarTests/LocalAssistantPromptTests \
+            CODE_SIGNING_ALLOWED=NO \
+            test 2>&1 | tee assistant-tests.log
       - name: Upload Xcode build log
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ios-build-log
-          path: ios/JobRadar/build.log
+          path: |
+            ios/JobRadar/build.log
+            ios/JobRadar/assistant-tests.log
           if-no-files-found: warn

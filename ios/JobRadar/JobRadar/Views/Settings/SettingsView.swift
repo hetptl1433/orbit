@@ -29,6 +29,8 @@ struct SettingsView: View {
     private var selectedRealtimeModel = AppConfig.bundledOpenAIRealtimeModel
     @AppStorage("orbit.ai.healthContextEnabled") private var shareHealthWithAssistant = false
     @State private var adminPassword = ""
+    @State private var webSearchKey = ""
+    @State private var webSearchStatus = ""
     @State private var showDisconnectConfirm = false
     @State private var showChatGPTSheet = false
     @ObservedObject private var carPlayVideos = OrbitCarPlayVideoLibrary.shared
@@ -83,6 +85,8 @@ struct SettingsView: View {
             }
             .onAppear {
                 adminPassword = KeychainStore.get(KeychainKeys.adminPassword) ?? ""
+                webSearchKey = ""
+                webSearchStatus = KeychainStore.get(OrbitWebSearch.keychainKey) == nil ? "Not configured" : "Key saved on this device"
                 if selectedTextModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     selectedTextModel = AppConfig.bundledOpenAIModel
                 }
@@ -311,11 +315,35 @@ struct SettingsView: View {
                     ChatModelSummary(localModel: app.localModel)
                 }
             }
+            SecureField("Brave Search API key", text: $webSearchKey)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            Button("Save web search key") {
+                let key = webSearchKey.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !key.isEmpty else { return }
+                if KeychainStore.set(key, for: OrbitWebSearch.keychainKey) {
+                    webSearchKey = ""
+                    webSearchStatus = "Key saved on this device"
+                } else {
+                    webSearchStatus = "Could not save key"
+                }
+            }
+            .disabled(webSearchKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            Button("Remove web search key", role: .destructive) {
+                KeychainStore.remove(OrbitWebSearch.keychainKey)
+                webSearchKey = ""
+                webSearchStatus = "Not configured"
+            }
+            Text(webSearchStatus).font(.caption)
+            Link("Get a Brave Search API key", destination: URL(string: "https://api-dashboard.search.brave.com/")!)
+            Text("Use /search followed by a public query in local chat. The query goes to Brave; don't include personal information. Your Orbit data and chat history are not sent to Brave.")
+                .font(.caption)
+                .foregroundStyle(AppTheme.secondaryText)
         } header: {
             Text("Orbit Chat")
         } footer: {
             Text(app.assistantEngine == .onDevice
-                ? "Typed chat runs on this \(DeviceProfile.name) with an open model. Your questions and Orbit data never leave the device, and chat works offline. Live voice still uses OpenAI."
+                ? "Typed chat runs on this \(DeviceProfile.name) with an open model. Your Orbit data and ordinary chat stay on-device. Explicit web searches require internet access and send the public query to Brave. Live voice still uses OpenAI."
                 : "Typed chat uses your OpenAI key. Choose its model and how long it thinks here or from the chat.")
         }
     }

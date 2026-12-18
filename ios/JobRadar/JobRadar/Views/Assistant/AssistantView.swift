@@ -90,6 +90,10 @@ struct AssistantView: View {
                     Button("Model and thinking", systemImage: "cpu") {
                         showModelPicker = true
                     }
+                    Toggle("Allow Finance summary", isOn: $shareFinanceWithAssistant)
+                    if app.assistantEngine == .onDevice {
+                        Button("Search the web", systemImage: "globe") { input = "/search " }
+                    }
                     Button("Personal memory", systemImage: "brain.head.profile") {
                         showMemory = true
                     }
@@ -370,21 +374,73 @@ struct AssistantView: View {
             sending = false
             return
         }
-        let ctx = contextBuilder.context(for: text)
         let recentHistory = Array(messages.dropLast().suffix(16))
+        let searchQuery = app.assistantEngine == .onDevice ? OrbitWebSearch.query(from: text) : nil
         let pending = PendingReply(
             engine: app.assistantEngine,
             model: currentModelName,
             thinking: currentThinkingMode
         )
-        let replies = app.assistant.streamAnswer(text, context: ctx, history: recentHistory)
+        let assistant = app.assistant
         pendingReply = pending
         streamingReply = nil
         streamingThinkingSeconds = nil
         replyTask = Task {
             var reply = AssistantReplySnapshot(text: "")
             var thinkingSeconds: Double?
+            defer {
+                streamingReply = nil
+                streamingThinkingSeconds = nil
+                pendingReply = nil
+                sending = false
+                replyTask = nil
+            }
             do {
+                var sources: [OrbitWebSearch.Result] = []
+                let ctx: AssistantContext
+                let question: String
+                let history: [ChatMessage]
+                if let searchQuery {
+                    // A public query is explicitly requested. No personal
+                    // context or previous conversation goes to the provider
+                    // or into this model turn.
+                    sources = try await OrbitWebSearch.search(searchQuery)
+                    try Task.checkCancellation()
+                    guard !sources.isEmpty else {
+                        messages.append(ChatMessage(role: .assistant, text: "No web results were returned. Try a different public search query."))
+                        return
+                    }
+                    ctx = AssistantContext(userName: "the user", lines: OrbitWebSearch.contextLines(sources))
+                    question = "/search " + searchQuery
+                    history = []
+                } else {
+                    let focused = pending.engine == .onDevice && AssistantFinanceIntent.focused(text)
+                    if focused && !shareFinanceWithAssistant {
+                        messages.append(ChatMessage(role: .assistant, text: "Finance access is off. Enable Allow Finance summary in the chat menu (or Finance), then ask again."))
+                        return
+                    }
+                    if AssistantFinanceIntent.matches(text), shareFinanceWithAssistant {
+                        // A cold chat must not mistake an unloaded repository
+                        // for a user with no accounts. Reuse cached data offline.
+                        if app.finance.overview == nil {
+                            if !app.finance.isRefreshing {
+                                await app.finance.load(showLoading: false)
+                            }
+                            for _ in 0..<20 where app.finance.isRefreshing && app.finance.overview == nil {
+                                try await Task.sleep(for: .milliseconds(250))
+                            }
+                        }
+                        if AssistantFinanceIntent.income(text), app.finance.isConnected,
+                           app.finance.incomeOverview == nil, !app.finance.isRefreshing {
+                            await app.finance.loadIncome(showLoading: false)
+                        }
+                    }
+                    try Task.checkCancellation()
+                    ctx = contextBuilder.context(for: text, financeOnly: focused)
+                    question = text
+                    history = recentHistory
+                }
+                let replies = assistant.streamAnswer(question, context: ctx, history: history)
                 for try await snapshot in replies {
                     if thinkingSeconds == nil, snapshot.reasoning != nil, !snapshot.isThinking {
                         thinkingSeconds = Date().timeIntervalSince(pending.startedAt)
@@ -394,10 +450,13 @@ struct AssistantView: View {
                     streamingReply = snapshot
                 }
                 if !reply.text.isEmpty {
+                    if !sources.isEmpty { reply.text += "\n\nSources (search results):\n" + OrbitWebSearch.sourceList(sources) }
                     messages.append(pending.message(reply, thinkingSeconds: thinkingSeconds))
                 } else if !Task.isCancelled {
                     messages.append(ChatMessage(role: .assistant, text: "I couldn't come up with an answer. Try asking another way."))
                 }
+            } catch is CancellationError {
+                if !reply.text.isEmpty { messages.append(pending.message(reply, thinkingSeconds: thinkingSeconds)) }
             } catch {
                 // Keep whatever was already streamed rather than replacing it.
                 if reply.text.isEmpty {
@@ -407,11 +466,6 @@ struct AssistantView: View {
                     messages.append(pending.message(reply, thinkingSeconds: thinkingSeconds))
                 }
             }
-            streamingReply = nil
-            streamingThinkingSeconds = nil
-            pendingReply = nil
-            sending = false
-            replyTask = nil
         }
     }
 
